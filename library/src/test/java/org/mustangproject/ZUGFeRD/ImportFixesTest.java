@@ -319,4 +319,63 @@ public class ImportFixesTest {
 			assertNull(invoice.getSender().getLegalOrganisation().getSchemedID());
 		}
 	}
+
+	private static String taxScheme(String companyID, String scheme) {
+		return "<cac:PartyTaxScheme><cbc:CompanyID>" + companyID + "</cbc:CompanyID><cac:TaxScheme><cbc:ID>" + scheme + "</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>";
+	}
+
+	private static Invoice importWithSellerTaxSchemes(String... schemes) throws Exception {
+		String xml = readResource("XRECHNUNG_Einfach.ubl.xml");
+		int start = xml.indexOf("<cac:PartyTaxScheme>");
+		int end = xml.indexOf("<cac:PartyLegalEntity>");
+		assertNotEquals(-1, start);
+		assertNotEquals(-1, end);
+		StringBuilder replacement = new StringBuilder();
+		for (String scheme : schemes) {
+			String[] parts = scheme.split("=");
+			replacement.append(taxScheme(parts[1], parts[0]));
+		}
+		return importer(xml.substring(0, start) + replacement + xml.substring(end)).extractInvoice();
+	}
+
+	@Test
+	public void testUBLSellerTaxNumberWithAnySchemeIsNotVATID() throws Exception {
+		for (String scheme : new String[]{"TAX", "LOC", "ID", "FC", "NOVAT", "fc", " FC "}) {
+			Invoice vatFirst = importWithSellerTaxSchemes("VAT=DE123456789", scheme + "=201/113/40209");
+			assertEquals("DE123456789", vatFirst.getSender().getVATID(), scheme);
+			assertEquals("201/113/40209", vatFirst.getSender().getTaxID(), scheme);
+
+			Invoice taxFirst = importWithSellerTaxSchemes(scheme + "=201/113/40209", "VAT=DE123456789");
+			assertEquals("DE123456789", taxFirst.getSender().getVATID(), scheme);
+			assertEquals("201/113/40209", taxFirst.getSender().getTaxID(), scheme);
+		}
+	}
+
+	@Test
+	public void testUBLSellerWithOnlyTaxNumber() throws Exception {
+		Invoice invoice = importWithSellerTaxSchemes("TAX=12/345/67890");
+
+		assertNull(invoice.getSender().getVATID());
+		assertEquals("12/345/67890", invoice.getSender().getTaxID());
+	}
+
+	@Test
+	public void testUBLSellerVATSchemeIsCaseInsensitive() throws Exception {
+		Invoice invoice = importWithSellerTaxSchemes("vat=DE123456789");
+
+		assertEquals("DE123456789", invoice.getSender().getVATID());
+		assertNull(invoice.getSender().getTaxID());
+	}
+
+	@Test
+	public void testUBLTaxSchemeChildrenOtherThanIDAreIgnored() throws Exception {
+		String xml = readResource("XRECHNUNG_Einfach.ubl.xml");
+		int start = xml.indexOf("<cac:PartyTaxScheme>");
+		int end = xml.indexOf("<cac:PartyLegalEntity>");
+		String schemes = taxScheme("DE123456789", "VAT") + taxScheme("201/113/40209", "FC").replace("<cbc:ID>FC</cbc:ID>", "<cbc:ID>FC</cbc:ID><cbc:Name>Steuernummer</cbc:Name>");
+		Invoice invoice = importer(xml.substring(0, start) + schemes + xml.substring(end)).extractInvoice();
+
+		assertEquals("DE123456789", invoice.getSender().getVATID());
+		assertEquals("201/113/40209", invoice.getSender().getTaxID());
+	}
 }

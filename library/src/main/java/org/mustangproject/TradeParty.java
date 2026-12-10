@@ -288,6 +288,7 @@ public class TradeParty implements IZUGFeRDExportableTradeParty {
 								if (currentTopElementName.equals("PartyTaxScheme")) {
 									NodeList partyTaxScheme = party.item(partyIndex).getChildNodes();
 									String CompanyId = null;
+									String taxSchemeID = null;
 									for (int partyTaxSchemeIndex = 0; partyTaxSchemeIndex < partyTaxScheme.getLength(); partyTaxSchemeIndex++) {
 										if (partyTaxScheme.item(partyTaxSchemeIndex).getLocalName() != null) {
 											if (partyTaxScheme.item(partyTaxSchemeIndex).getLocalName().equals("CompanyID")) {
@@ -296,22 +297,21 @@ public class TradeParty implements IZUGFeRDExportableTradeParty {
 											if (partyTaxScheme.item(partyTaxSchemeIndex).getLocalName().equals("TaxScheme")) {
 												NodeList taxSchemechilds = partyTaxScheme.item(partyTaxSchemeIndex).getChildNodes();
 												for (int taxSchemechildsIndex = 0; taxSchemechildsIndex < taxSchemechilds.getLength(); taxSchemechildsIndex++) {
-													if (taxSchemechilds.item(taxSchemechildsIndex).getLocalName() != null) {
-														List<String> taxSchemeTypes = Arrays.asList("FC", "NOVAT");
-														String textContent = taxSchemechilds.item(taxSchemechildsIndex).getTextContent();
-														if (textContent != null && taxSchemeTypes.contains(textContent)) {
-															setTaxID(CompanyId);
-														} else {
-															setVATID(CompanyId);
-														}
+													if ("ID".equals(taxSchemechilds.item(taxSchemechildsIndex).getLocalName())) {
+														taxSchemeID = taxSchemechilds.item(taxSchemechildsIndex).getTextContent();
 													}
 												}
 											}
 										}
-
+									}
+									if (CompanyId != null && taxSchemeID != null) {
+										if (taxSchemeID.trim().equalsIgnoreCase("VAT")) {
+											setVATID(CompanyId);
+										} else {
+											setTaxID(CompanyId);
+										}
 									}
 								}
-
 
 								 /*
 								 UBL only: formally it can have a name as well but BT27 party name *should* be stored in
